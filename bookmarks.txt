@@ -1,3 +1,6 @@
+https://www.michaelstinkerings.org/using-vgpu-unlock-with-proxmox-7/
+https://wiki.dezr.in/en/nvidia-vgpu-minimal-delegated-license-service
+https://git.collinwebdesigns.de/vgpu/gridd-unlock-patcher
 https://docs.nordbye.it/architecture/diagrams/
 https://longshot.magicbean.dev/
 https://free-git.org/NotRexed/Hookshot
