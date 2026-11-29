@@ -1,3 +1,17 @@
+https://ffmpeg-cookbook.com/en/articles/hardware-encode-nvenc/
+https://techoverflow.net/2023/12/31/fast-practical-av1-video-encoding-using-ffmpeg/
+https://dredyson.com/how-i-mastered-mtp-speculative-decoding-with-llama-cpp-on-qwen3-6-27b-the-complete-advanced-configuration-guide-that-pros-dont-want-you-to-know/
+https://dev.to/dmitryame/inside-my-llamacpp-setup-tuning-qwen-38-27b-for-512k-context-o3c
+https://www.llamabuilds.ai/gpus/tesla-p40/best-models
+https://willitrunai.com/gpus/tesla-p40-24gb
+https://www.michaelstinkerings.org/using-vgpu-unlock-with-proxmox-7/
+https://wiki.dezr.in/en/nvidia-vgpu-minimal-delegated-license-service
+https://git.collinwebdesigns.de/vgpu/gridd-unlock-patcher
+https://docs.nordbye.it/architecture/diagrams/
+https://longshot.magicbean.dev/
+https://free-git.org/NotRexed/Hookshot
+https://git.eden-emu.dev/eden-emu/eden
+https://git.nerdworks.io/nerdworks/nosterm-client
 https://technonagib.fr/activer-nvidia-vgpu-gpu-grand-public-proxmox-ve/
 https://tansei.io/blog/small-language-model-like-mythos
 https://www.linuxserver.io/blog/webtop-5-0-and-selkies-2-0-everything-everywhere-all-in-one-release
