@@ -1,3 +1,4 @@
+https://lmno.pk/post/configuring-external-dns-technitium/
 https://ffmpeg-cookbook.com/en/articles/hardware-encode-nvenc/
 https://techoverflow.net/2023/12/31/fast-practical-av1-video-encoding-using-ffmpeg/
 https://dredyson.com/how-i-mastered-mtp-speculative-decoding-with-llama-cpp-on-qwen3-6-27b-the-complete-advanced-configuration-guide-that-pros-dont-want-you-to-know/
