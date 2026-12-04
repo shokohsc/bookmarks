@@ -1,3 +1,4 @@
+https://rittnauer.at/posts/local-llm-homelab-llama-cpp-sycl-hermes/
 https://lmno.pk/post/configuring-external-dns-technitium/
 https://ffmpeg-cookbook.com/en/articles/hardware-encode-nvenc/
 https://techoverflow.net/2023/12/31/fast-practical-av1-video-encoding-using-ffmpeg/
