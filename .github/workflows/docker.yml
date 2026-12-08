@@ -1,56 +1,112 @@
-name: Build and push Docker image to GHCR
+name: Build and push site image to GHCR
 
 on:
   push:
     branches: [main]
     paths:
-      - Dockerfile
-      - .dockerignore
-      - package.json
-      - package-lock.json
+      - bookmarks.txt
+      - stars.js
+      - build.js
+      - tagger.js
+      - llm-tagger.js
+      - generate_bookmarks.sh
       - src/**
       - vite.config.js
       - index.html
+      - package.json
+      - package-lock.json
+      - .github/workflows/docker.yml
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write
 
-env:
-  REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build-and-push:
+  validate:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
         with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:ui
 
-      - name: Extract Docker metadata
-        id: meta
-        uses: docker/metadata-action@v5
+  build-and-push:
+    if: github.event_name != 'pull_request'
+    runs-on: [self-hosted, linux]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            type=sha,prefix=sha-
-            type=ref,event=branch
-            type=ref,event=pr
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Fetch starred repositories
+        run: node stars.js ${{ github.repository_owner }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: cat stars.txt bookmarks.txt > urls.txt
+      - uses: actions/cache@v6
+        with:
+          path: docs/index.json
+          key: ${{ hashFiles('urls.txt') }}
+      - run: ./generate_bookmarks.sh
+      - name: Warm up the local llama.cpp model
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 2 --max-time 900 -X POST "${LLM_BASE_URL}/v1/chat/completions" \
+            -H 'Content-Type: application/json' \
+            -d "{\"model\":\"${LLM_MODEL}\",\"stream\":false,\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}]}" \
+            > /dev/null
+      - name: Build search index with local llama.cpp
+        run: npm run build
+        env:
+          LLM_TAGGING: "true"
+          LLM_TIMEOUT_MS: "300000"
+      - name: Package and push image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ghcr.io/${{ github.repository }}
+          REVISION: ${{ github.sha }}
+        run: |
+          set -euo pipefail
 
-      - name: Build and push
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          crane_version=v0.22.1
+          crane_sha256=0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0
+          crane_dir="${RUNNER_TEMP}/crane"
+          mkdir -p "$crane_dir"
+          curl -fsSL -o "${crane_dir}/crane.tgz" \
+            "https://github.com/google/go-containerregistry/releases/download/${crane_version}/go-containerregistry_Linux_x86_64.tar.gz"
+          echo "${crane_sha256}  ${crane_dir}/crane.tgz" | sha256sum -c -
+          tar -xzf "${crane_dir}/crane.tgz" -C "$crane_dir" crane
+          crane="${crane_dir}/crane"
+
+          image="${IMAGE,,}"
+          short_sha="${REVISION:0:7}"
+
+          export DOCKER_CONFIG="${RUNNER_TEMP}/docker"
+          mkdir -p "$DOCKER_CONFIG"
+          echo "$GH_TOKEN" | "$crane" auth login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+          tar -C docs -cf "${RUNNER_TEMP}/site.tar" .
+          "$crane" append --oci-empty-base -f "${RUNNER_TEMP}/site.tar" -t "${image}:main"
+          "$crane" mutate "${image}:main" \
+            --set-platform linux/amd64 \
+            -l "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            -l "org.opencontainers.image.revision=${REVISION}" \
+            -l "org.opencontainers.image.title=bookmarks" \
+            -t "${image}:main"
+          "$crane" tag "${image}:main" "sha-${short_sha}"
