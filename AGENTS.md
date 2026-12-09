@@ -77,15 +77,22 @@ Node 22+. CI runs on node-version: 24.
 
 ## LLM Tagging
 
-`llm-tagger.js` provides optional LLM-based tagging via Ollama when the `LLM_TAGGING=true` environment variable is set.
+`llm-tagger.js` provides optional LLM-based tagging when the `LLM_TAGGING=true` environment variable is set. It calls an **OpenAI-compatible** `/v1/chat/completions` endpoint (supported by both llama.cpp and Ollama).
 
 ### Environment variables
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `LLM_TAGGING` | *(unset)* | Set to `true` to enable LLM tagging |
-| `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama server endpoint |
-| `OLLAMA_MODEL` | `gemma4` | Model for tag generation |
+| `LLM_BASE_URL` | `OLLAMA_BASE_URL` or `http://localhost:11434` | OpenAI-compatible server base URL (no `/v1` suffix) |
+| `LLM_MODEL` | `OLLAMA_MODEL` or `gemma4` | Model/preset name for tag generation |
+| `LLM_TIMEOUT_MS` | `120000` | Per-request timeout in milliseconds |
+
+`OLLAMA_BASE_URL` / `OLLAMA_MODEL` are still honored as fallbacks for backwards compatibility.
+
+### Response handling
+
+The model is asked for `{"tags": [...], "category": "..."}`. `llm-tagger.js` accepts the content from either `choices[0].message.content` (OpenAI) or `message.content` (legacy Ollama) and extracts the JSON object even when wrapped in a markdown code fence.
 
 ### Fallback
 
@@ -93,6 +100,14 @@ On any failure (network error, timeout, invalid response), `llm-tagger.js` silen
 
 ### CI split
 
-- GitHub-hosted runner (`ubuntu-latest`): basic tagging only (no Ollama access)
-- Self-hosted runner (`[self-hosted, linux]`): LLM tagging via Ollama service in homelab
-- Both upload Pages artifacts; the LLM build takes priority when available
+- GitHub-hosted runner (`ubuntu-latest`): tests and UI-only validation (`npm run test:coverage`, `npm run build:ui`); no llama.cpp access
+- Self-hosted runner (`[self-hosted, linux]`): full data build with LLM tagging against the in-cluster llama.cpp service, then publishes the `ghcr.io/<owner>/bookmarks` image
+
+The self-hosted runner receives `LLM_BASE_URL` / `LLM_MODEL` from its Deployment in the homelab repo. `LLM_MODEL` must match a llama.cpp model preset name (e.g. `Qwen3.8-27B`), not the GGUF filename.
+
+## Container image CI
+
+- `.github/workflows/docker.yml` builds `docs/` on the self-hosted runner (`runs-on: [self-hosted, linux]`) with `LLM_TAGGING=true`, then packages it into a `scratch` OCI image with `crane` and pushes `main` + `sha-<commit>` tags to GHCR.
+- No Docker daemon is used: the runner runs in-cluster with a read-only root filesystem and no container runtime, so `crane append` replaces `FROM scratch; COPY docs/ /`.
+- `pull_request` runs stay on `ubuntu-latest` and only validate the Vite build — untrusted PR code never runs on the self-hosted runner.
+- `crane` is downloaded at a pinned version and verified against a SHA-256 checksum.

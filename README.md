@@ -72,33 +72,13 @@ The tool:
 - Writes each repo as `https://github.com/<owner>/<repo>` to `stars.txt`.
 - Accepts an optional `fetch` function as a second parameter for testing via dependency injection.
 
-## Docker
+## Container image
 
-### Production build
+The site is published as a static OCI image at `ghcr.io/<owner>/bookmarks`. The image is built by CI (`.github/workflows/docker.yml`) on the self-hosted runner, where the search index can be generated with LLM tagging against the in-cluster llama.cpp server.
 
-`Dockerfile` uses a multi-stage build:
+CI does not use a Docker daemon. The self-hosted runner has no container runtime, so the workflow packages the generated `docs/` directory with [`crane`](https://github.com/google/go-containerregistry) as a `scratch` image (equivalent to `FROM scratch; COPY docs/ /`) and pushes it to GHCR. Because the content is static, no build stage is required.
 
-1. **Build stage**: `node:22-alpine` installs dependencies and runs `npm run build`.
-2. **Runtime stage**: `nginx:stable-alpine` serves the built `docs/` directory on port 80.
-
-```bash
-docker build -t bookmark-search .
-docker run -p 8080:80 bookmark-search
-```
-
-### Development
-
-`Dockerfile.dev` runs the dev server directly:
-
-- Based on `node:22-alpine`.
-- Creates a non-root `bookmarks` user for security.
-- Exposes port 8001 (the Vite dev server).
-- Runs `npm run dev` on container start.
-
-```bash
-docker build -f Dockerfile.dev -t bookmark-search-dev .
-docker run -p 8001:8001 bookmark-search-dev
-```
+This image is consumed as a read-only image volume by the `bookmarks` app in the homelab cluster. Rebuilds on `main` refresh the `main` and `sha-<commit>` tags.
 
 ## Project Structure
 
@@ -179,8 +159,3 @@ Validates every URL before fetching:
 ### XSS prevention (`src/main.js`)
 
 All user-controlled data rendered into the DOM (titles, URLs, tags) is passed through an `escapeHtml()` function that escapes `&`, `<`, `>`, and `"` characters before insertion via `innerHTML`.
-
-### Container security (`Dockerfile.dev`)
-
-- Runs as a non-root `bookmarks` user instead of root.
-- Uses multi-stage builds in production to minimize the runtime image footprint.
