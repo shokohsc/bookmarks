@@ -84,7 +84,7 @@ jobs:
 
   build-llm:
     needs: test
-    runs-on: [self-hosted, linux]
+    runs-on: bookmarks-runner
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.1.0
